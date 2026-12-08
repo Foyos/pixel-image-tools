@@ -1,7 +1,7 @@
 import { GifEncoder, buildPalette } from './gif.js';
 
 const SIDE = 64;
-const DURATION = 3600;
+const DURATION = 5000;
 const GIF_SIZE = 384;
 const GIF_FRAME_DELAY = 8;
 const find = id => document.getElementById(id);
@@ -80,8 +80,9 @@ function updateProgress(value) {
   stageLabel.textContent = value >= 1 ? '重排完成' : value <= 0 ? '原图像素' : '像素重排中';
 }
 
-function drawFrame(context, side, tiles, value) {
-  const eased = value * value * (3 - 2 * value);
+function drawFrame(context, side, tiles, value, backgroundMask) {
+  const travel = Math.min(value / 0.72, 1);
+  const eased = travel * travel * (3 - 2 * travel);
   const size = side / SIDE;
   context.fillStyle = '#fff';
   context.fillRect(0, 0, side, side);
@@ -91,11 +92,17 @@ function drawFrame(context, side, tiles, value) {
     const y = Math.round((tile.y + tile.dy * eased) * size);
     context.fillRect(x, y, size, size);
   }
+  const fade = Math.max(0, (value - 0.72) / 0.28);
+  if (fade > 0) {
+    context.globalAlpha = fade * fade * (3 - 2 * fade);
+    context.drawImage(backgroundMask, 0, 0, side, side);
+    context.globalAlpha = 1;
+  }
 }
 
 function render(value) {
   updateProgress(value);
-  drawFrame(ctx, view, scene.tiles, value);
+  drawFrame(ctx, view, scene.tiles, value, scene.backgroundMask);
 }
 
 function pause() {
@@ -125,7 +132,25 @@ function loadImage(url) {
   });
 }
 
-const frogReady = frog.decode().then(() => true, () => false);
+const frogReady = Promise.all([frog.decode(), loadImage('frog-mask.png')]).then(([, mask]) => {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = view;
+  const context = canvas.getContext('2d', {willReadFrequently: true});
+  context.fillStyle = '#000';
+  context.fillRect(0, 0, view, view);
+  const scale = Math.min(view / mask.naturalWidth, view / mask.naturalHeight);
+  const width = mask.naturalWidth * scale;
+  const height = mask.naturalHeight * scale;
+  context.drawImage(mask, (view - width) / 2, (view - height) / 2, width, height);
+  const image = context.getImageData(0, 0, view, view);
+  for (let i = 0; i < image.data.length; i += 4) {
+    const alpha = 255 - image.data[i];
+    image.data[i] = image.data[i + 1] = image.data[i + 2] = 255;
+    image.data[i + 3] = alpha;
+  }
+  context.putImageData(image, 0, 0);
+  return canvas;
+}, () => null);
 
 function resetGif() {
   if (gifUrl) URL.revokeObjectURL(gifUrl);
@@ -149,12 +174,14 @@ async function exportGif() {
   const colors = new Uint8Array(current.colors.length + 3).fill(255);
   colors.set(current.colors);
   try {
-    const encoder = new GifEncoder(GIF_SIZE, GIF_SIZE, buildPalette(colors));
+    const palette = buildPalette(colors, 255);
+    palette.set([255, 255, 255], 255 * 3);
+    const encoder = new GifEncoder(GIF_SIZE, GIF_SIZE, palette);
     const steps = Math.round(DURATION / (GIF_FRAME_DELAY * 10));
     for (let index = 0; index <= steps; index++) {
       if (index % 4 === 0) await new Promise(resolve => setTimeout(resolve, 0));
       if (current !== scene) return;
-      drawFrame(context, GIF_SIZE, current.tiles, index / steps);
+      drawFrame(context, GIF_SIZE, current.tiles, index / steps, current.backgroundMask);
       const {data} = context.getImageData(0, 0, GIF_SIZE, GIF_SIZE);
       encoder.addFrame(data, index === steps ? 120 : GIF_FRAME_DELAY);
     }
@@ -188,9 +215,9 @@ async function transform(file) {
 
   const url = URL.createObjectURL(file);
   try {
-    const [image, targetLoaded] = await Promise.all([loadImage(url), frogReady]);
+    const [image, backgroundMask] = await Promise.all([loadImage(url), frogReady]);
     if (job !== revision) return;
-    if (!targetLoaded) {
+    if (!backgroundMask) {
       say('奶蛙图加载失败，请刷新页面后重试。', true);
       return;
     }
@@ -222,7 +249,7 @@ async function transform(file) {
       } else if (data.type === 'done') {
         jobWorker.terminate();
         worker = null;
-        scene = {colors: source, tiles: prepareTiles(data.assignments, source)};
+        scene = {colors: source, tiles: prepareTiles(data.assignments, source), backgroundMask};
         controls.hidden = false;
         choose.innerHTML = '<span aria-hidden="true">＋</span> 换张照片';
         say('');

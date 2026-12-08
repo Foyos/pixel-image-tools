@@ -14,7 +14,7 @@ Windows 源码位于 `pixel-rearrange/native`。在该目录使用 Rust 1.90.0 �
 
 ## 奶蛙转化器
 
-选择一张照片，页面会等比对齐输入图和固定的奶蛙目标图，再用输入图的像素重排出奶蛙的轮廓。支持拖动进度、重播和保存 GIF。[在线使用](https://foyos.github.io/milk-frog/index.html?v=20261209-gif)
+选择一张照片，页面会等比对齐输入图和固定的奶蛙目标图，再用输入图的像素重排出奶蛙的轮廓。重排完成后，轮廓外的像素逐渐淡成白色，主体保留输入图的像素颜色。支持拖动进度、重播和保存 GIF。[在线使用](https://foyos.github.io/milk-frog/index.html?v=20261209-mask)
 
 源码位于 `milk-frog`。本地预览可在仓库根目录运行 `python -m http.server 8000 --directory milk-frog`，然后访问 [本地页面](http://localhost:8000/)。
 
