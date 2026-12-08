@@ -1,0 +1,1742 @@
+<!doctype html>
+<!--
+MIT License
+
+Copyright (c) 2025 Spu7Nix
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+MIT License
+
+Copyright (c) 2025 Spu7Nix
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+-->
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>像素重排</title>
+<style>
+:root {
+  --bg: #1b1b1b;
+  --panel: #262626;
+  --border: #3c3c3c;
+  --text: #d8d8d8;
+  --muted: #8f8f8f;
+  --btn: #363636;
+  --btn-hover: #444;
+  --accent: #3a8ee6;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: 14px;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  touch-action: manipulation;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+}
+
+button, select, input[type='text'] {
+  font: inherit;
+  color: var(--text);
+  background: var(--btn);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 5px 10px;
+}
+
+button { cursor: pointer; }
+button:hover:not(:disabled), select:hover { background: var(--btn-hover); }
+button:disabled { opacity: 0.45; cursor: default; }
+button.primary { border-color: var(--accent); }
+
+.slider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  font-size: 13px;
+  color: var(--muted);
+}
+.slider input { flex: 1; min-width: 0; }
+.slider output { width: 2.5em; text-align: right; color: var(--text); }
+
+details { display: flex; flex-direction: column; gap: 8px; }
+details summary { cursor: pointer; margin-bottom: 8px; }
+details[open] > :not(summary) { margin-bottom: 8px; }
+
+/* progress */
+#progress {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 5;
+}
+
+#progress button { align-self: flex-start; }
+
+.bar {
+  position: relative;
+  height: 20px;
+  background: #1a1a1a;
+  border-radius: 4px;
+  overflow: hidden;
+}
+#progress-fill {
+  height: 100%;
+  width: 0;
+  background: var(--accent);
+  transition: width 0.15s linear;
+}
+#progress-pct {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+}
+
+#toast {
+  position: fixed;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #5a2424;
+  border: 1px solid #a04545;
+  padding: 8px 14px;
+  border-radius: 6px;
+  z-index: 20;
+  max-width: calc(100% - 32px);
+}
+
+body { height: auto; min-height: 100vh; }
+main { width: min(970px, 100%); margin: 0 auto; padding: 24px 18px; }
+h1 { margin: 0 0 18px; font-size: 24px; }
+main.has-started { width: min(1140px, 100%); margin-left: 0; }
+main:not(.has-started) { margin: auto; max-width: 680px; }
+main:not(.has-started) h1 { text-align: center; }
+main:not(.has-started) .workspace { display: block; }
+main:not(.has-started) .result { display: none; }
+main:not(.has-started) #start { display: block; margin-inline: auto; }
+.change, #start, #edit-crop { min-height: 42px; font-size: 16px; font-weight: 600; }
+.has-started:not(.editing) #settings .crop-preview,
+.has-started:not(.editing) #settings .adjust,
+.has-started:not(.editing) #settings details { display: none; }
+#edit-crop { margin-top: 12px; }
+.playback { display: grid; gap: 8px; margin-top: 14px; }
+.playback label { display: grid; grid-template-columns: 64px minmax(0,1fr) 40px; align-items: center; gap: 8px; }
+fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+.workspace { display: grid; grid-template-columns: minmax(0, 380px) minmax(0, 1fr); gap: 20px; }
+.images { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.img-col, .result { background: var(--panel); padding: 12px; border: 1px solid var(--border); border-radius: 8px; }
+.img-col { display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
+.img-col h2 { font-size: 16px; margin: 0; }
+.crop-preview { width: 100%; aspect-ratio: 1; background: #191919; object-fit: contain; }
+.file-status { overflow-wrap: anywhere; font-size: 12px; margin: 4px 0; }
+.img-col .slider { justify-content: space-between; width: 100%; }
+.img-col .slider input { width: 55%; }
+details, .controls { margin-top: 14px; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+#frame { width: 100%; background: #191919; }
+#frame { position: relative; aspect-ratio: 1; }
+#frame canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#preview { image-rendering: pixelated; }
+[hidden] { display: none !important; }
+#start { margin-top: 12px; }
+#progress { margin-top: 10px; }
+@media (max-width: 720px) { .workspace { grid-template-columns: minmax(0, 1fr); } }
+</style>
+<main>
+  <h1>像素重排</h1>
+  <div class="workspace">
+    <fieldset id="settings">
+      <div class="images">
+        <section class="img-col" data-which="source">
+          <h2>源图</h2>
+          <canvas class="crop-preview" hidden width="128" height="128"></canvas>
+          <button class="change">选择源图</button>
+          <input type="file" accept="image/*,.png,.jpg,.jpeg,.webp,.gif,.bmp,.avif" hidden>
+          <p class="file-status" aria-live="polite">未选择</p>
+          <div class="adjust" hidden>
+          <label>取景 <select class="fit"><option value="crop">裁剪填满</option><option value="contain">完整显示（黑色留边）</option></select></label>
+          <label class="slider">缩放 <input type="range" min="1" max="5" step=".01" value="1" data-k="scale"></label>
+          <label class="slider">水平 <input type="range" min="-1" max="1" step=".01" value="0" data-k="x"></label>
+          <label class="slider">垂直 <input type="range" min="-1" max="1" step=".01" value="0" data-k="y"></label>
+          </div>
+        </section>
+        <section class="img-col" data-which="target">
+          <h2>目标图</h2>
+          <canvas class="crop-preview" hidden width="128" height="128"></canvas>
+          <button class="change">选择目标图</button>
+          <input type="file" accept="image/*,.png,.jpg,.jpeg,.webp,.gif,.bmp,.avif" hidden>
+          <p class="file-status" aria-live="polite">未选择</p>
+          <div class="adjust" hidden>
+          <label>取景 <select class="fit"><option value="crop">裁剪填满</option><option value="contain">完整显示（黑色留边）</option></select></label>
+          <label class="slider">缩放 <input type="range" min="1" max="5" step=".01" value="1" data-k="scale"></label>
+          <label class="slider">水平 <input type="range" min="-1" max="1" step=".01" value="0" data-k="x"></label>
+          <label class="slider">垂直 <input type="range" min="-1" max="1" step=".01" value="0" data-k="y"></label>
+          </div>
+        </section>
+      </div>
+      <button id="edit-crop" hidden>裁剪与对齐</button>
+      <details class="adjust" hidden><summary>叠加对齐预览</summary><canvas id="align" width="128" height="128"></canvas></details>
+      <button class="primary" id="start" disabled hidden>开始转换</button>
+      <details class="adjust" hidden>
+        <summary>参数</summary>
+        <label class="slider">网格边长 <input type="range" id="sidelen" min="32" max="256" value="128"> <output id="sidelen-out">128</output></label>
+        <label class="slider">优先保留位置 <input type="range" id="proximity" min="0" max="50" value="13"> <output id="proximity-out">13</output></label>
+        <label>算法 <select id="algorithm"><option value="genetic">快速</option><option value="optimal">最优（低分辨率适用）</option></select></label>
+      </details>
+    </fieldset>
+    <section class="result" aria-label="转换结果">
+      <div id="frame"><canvas id="view"></canvas><canvas id="preview" hidden></canvas></div>
+      <div class="controls">
+        <button id="play" disabled>重播</button>
+        <label><input type="checkbox" id="reverse" disabled> 倒放</label>
+        <button id="save-gif" disabled>导出 GIF</button>
+      </div>
+      <div class="playback" hidden>
+        <label>播放进度 <input type="range" id="timeline" min="0" max="980" value="0"><output id="percentage">0%</output></label>
+        <label>播放速度 <input type="range" id="speed" min="0.25" max="3" step="0.25" value="1"><output id="speed-value">1×</output></label>
+      </div>
+      <div id="progress" hidden>
+        <span id="progress-label"></span>
+        <div class="bar"><div id="progress-fill"></div><span id="progress-pct"></span></div>
+        <button id="cancel-progress">取消</button>
+      </div>
+    </section>
+  </div>
+  <div id="toast" role="alert" hidden></div>
+</main>
+<script type="text/plain" id="worker-source">
+// Web worker that computes the pixel assignment (port of calculate/mod.rs).
+//
+// Input:  source/target images at sidelen x sidelen (RGB bytes) plus per-pixel
+//         weights for the target (how much colour accuracy matters there).
+// Output: assignments[targetIdx] = sourceIdx, a permutation of the source pixels
+//         that makes the source look like the target while keeping pixels
+//         reasonably close to where they started.
+//
+// Messages out: {type:'progress', value}, {type:'preview', data}, {type:'done', assignments},
+//               {type:'error', message}
+
+// Cost of putting a pixel of colour (ar,ag,ab) from (ax,ay) at (bx,by) of colour (br,bg,bb).
+// Values stay well below 2^53 so plain doubles are exact.
+function heuristic(ax, ay, bx, by, ar, ag, ab, br, bg, bb, colorWeight, spatialWeight) {
+  const dx = ax - bx;
+  const dy = ay - by;
+  const s = (dx * dx + dy * dy) * spatialWeight;
+  const cr = ar - br;
+  const cg = ag - bg;
+  const cb = ab - bb;
+  return (cr * cr + cg * cg + cb * cb) * colorWeight + s * s;
+}
+
+function makePreview(src, assignments) {
+  const out = new Uint8Array(assignments.length * 3);
+  for (let t = 0; t < assignments.length; t++) {
+    const s = assignments[t] * 3;
+    out[t * 3] = src[s];
+    out[t * 3 + 1] = src[s + 1];
+    out[t * 3 + 2] = src[s + 2];
+  }
+  return out;
+}
+
+function sendPreview(src, assignments) {
+  const data = makePreview(src, assignments);
+  postMessage({ type: 'preview', data }, [data.buffer]);
+}
+
+// xorshift32: small fast deterministic PRNG.
+function makeRng(seed) {
+  let x = seed >>> 0 || 1;
+  return () => {
+    x ^= x << 13;
+    x ^= x >>> 17;
+    x ^= x << 5;
+    return (x >>> 0) / 4294967296;
+  };
+}
+
+const SWAPS_PER_GENERATION_PER_PIXEL = 128;
+
+// "fast algorithm": random local swaps that shrink in range over time.
+function processGenetic({ sidelen, source, target, weights, proximity }) {
+  const n = sidelen * sidelen;
+  // pix[pos] = source index currently placed at pos; h[pos] = its current cost.
+  const pix = new Int32Array(n);
+  const h = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    pix[i] = i;
+    const x = i % sidelen;
+    const y = (i / sidelen) | 0;
+    h[i] = heuristic(
+      x, y, x, y,
+      source[i * 3], source[i * 3 + 1], source[i * 3 + 2],
+      target[i * 3], target[i * 3 + 1], target[i * 3 + 2],
+      weights[i], proximity,
+    );
+  }
+
+  const xs = new Uint16Array(n);
+  const ys = new Uint16Array(n);
+  for (let i = 0; i < n; i++) {
+    xs[i] = i % sidelen;
+    ys[i] = Math.floor(i / sidelen);
+  }
+  const rand = makeRng(12345);
+  const swapsPerGeneration = SWAPS_PER_GENERATION_PER_PIXEL * n;
+  let maxDist = sidelen;
+
+  for (;;) {
+    let swapsMade = 0;
+    const range = maxDist * 2 + 1;
+    for (let it = 0; it < swapsPerGeneration; it++) {
+      const apos = (rand() * n) | 0;
+      const ax = xs[apos];
+      const ay = ys[apos];
+      let bx = ax + ((rand() * range) | 0) - maxDist;
+      let by = ay + ((rand() * range) | 0) - maxDist;
+      bx = bx < 0 ? 0 : bx >= sidelen ? sidelen - 1 : bx;
+      by = by < 0 ? 0 : by >= sidelen ? sidelen - 1 : by;
+      const bpos = by * sidelen + bx;
+
+      const sa = pix[apos];
+      const sb = pix[bpos];
+      // The colour terms are nonnegative. Reject only swaps that cannot improve.
+      const dx = xs[sa] - bx, dy = ys[sa] - by;
+      const spatial = (dx * dx + dy * dy) * proximity;
+      if (spatial * spatial >= h[apos] + h[bpos]) continue;
+      const sa3 = sa * 3;
+      const sb3 = sb * 3;
+      const ta3 = apos * 3;
+      const tb3 = bpos * 3;
+
+      // cost of a's pixel at b, and b's pixel at a
+      const aOnB = heuristic(
+        xs[sa], ys[sa], bx, by,
+        source[sa3], source[sa3 + 1], source[sa3 + 2],
+        target[tb3], target[tb3 + 1], target[tb3 + 2],
+        weights[bpos], proximity,
+      );
+      const bOnA = heuristic(
+        xs[sb], ys[sb], ax, ay,
+        source[sb3], source[sb3 + 1], source[sb3 + 2],
+        target[ta3], target[ta3 + 1], target[ta3 + 2],
+        weights[apos], proximity,
+      );
+
+      if (h[apos] - bOnA + (h[bpos] - aOnB) > 0) {
+        pix[apos] = sb;
+        pix[bpos] = sa;
+        h[apos] = bOnA;
+        h[bpos] = aOnB;
+        swapsMade++;
+      }
+    }
+
+    if (maxDist < 4 && swapsMade < 10) {
+      postMessage({ type: 'done', assignments: pix }, [pix.buffer]);
+      return;
+    }
+    sendPreview(source, pix);
+    postMessage({ type: 'progress', value: 1 - maxDist / sidelen });
+    maxDist = Math.max(2, Math.trunc(maxDist * 0.99));
+  }
+}
+
+// "optimal algorithm": Kuhn-Munkres (Hungarian) on the full cost matrix, as in
+// pathfinding::kuhn_munkres. O(n^3): extremely slow above ~64x64.
+function processOptimal({ sidelen, source, target, weights, proximity }) {
+  const n = sidelen * sidelen;
+  const tx = new Int32Array(n);
+  const ty = new Int32Array(n);
+  for (let i = 0; i < n; i++) {
+    tx[i] = i % sidelen;
+    ty[i] = (i / sidelen) | 0;
+  }
+  // weight(row=target, col=source) = -cost; we maximise.
+  const at = (row, col) => {
+    const r3 = row * 3;
+    const c3 = col * 3;
+    return -heuristic(
+      tx[row], ty[row], tx[col], ty[col],
+      target[r3], target[r3 + 1], target[r3 + 2],
+      source[c3], source[c3 + 1], source[c3 + 2],
+      weights[row], proximity,
+    );
+  };
+
+  const xy = new Int32Array(n).fill(-1);
+  const yx = new Int32Array(n).fill(-1);
+  const lx = new Float64Array(n);
+  const ly = new Float64Array(n);
+  for (let row = 0; row < n; row++) {
+    let m = -Infinity;
+    for (let col = 0; col < n; col++) {
+      const w = at(row, col);
+      if (w > m) m = w;
+    }
+    lx[row] = m;
+  }
+
+  const sList = new Int32Array(n);
+  const inS = new Uint8Array(n);
+  const alternating = new Int32Array(n);
+  const slack = new Float64Array(n);
+  const slackx = new Int32Array(n);
+
+  for (let root = 0; root < n; root++) {
+    alternating.fill(-1);
+    inS.fill(0);
+    let sLen = 0;
+    sList[sLen++] = root;
+    inS[root] = 1;
+    for (let y = 0; y < n; y++) {
+      slack[y] = lx[root] + ly[y] - at(root, y);
+      slackx[y] = root;
+    }
+
+    let y;
+    for (;;) {
+      let delta = Infinity;
+      let x = 0;
+      y = 0;
+      for (let yy = 0; yy < n; yy++) {
+        if (alternating[yy] === -1 && slack[yy] < delta) {
+          delta = slack[yy];
+          x = slackx[yy];
+          y = yy;
+        }
+      }
+      if (delta > 0) {
+        for (let k = 0; k < sLen; k++) lx[sList[k]] -= delta;
+        for (let yy = 0; yy < n; yy++) {
+          if (alternating[yy] !== -1) ly[yy] += delta;
+          else slack[yy] -= delta;
+        }
+      }
+      alternating[y] = x;
+      if (yx[y] === -1) break; // augmenting path found
+      const x2 = yx[y];
+      if (!inS[x2]) {
+        inS[x2] = 1;
+        sList[sLen++] = x2;
+      }
+      for (let yy = 0; yy < n; yy++) {
+        if (alternating[yy] === -1) {
+          const alt = lx[x2] + ly[yy] - at(x2, yy);
+          if (slack[yy] > alt) {
+            slack[yy] = alt;
+            slackx[yy] = x2;
+          }
+        }
+      }
+    }
+
+    // Flip edges along the augmenting path.
+    while (y !== -1) {
+      const x = alternating[y];
+      const prec = xy[x];
+      yx[y] = x;
+      xy[x] = y;
+      y = prec;
+    }
+
+    if (root % 100 === 0) {
+      postMessage({ type: 'progress', value: root / n });
+      const partial = new Int32Array(n);
+      for (let i = 0; i < n; i++) partial[i] = xy[i] === -1 ? 0 : xy[i];
+      sendPreview(source, partial);
+    }
+  }
+
+  postMessage({ type: 'done', assignments: xy }, [xy.buffer]);
+}
+
+onmessage = (e) => {
+  try {
+    const job = e.data;
+    if (job.algorithm === 'optimal') processOptimal(job);
+    else processGenetic(job);
+  } catch (err) {
+    postMessage({ type: 'error', message: String(err && err.message ? err.message : err) });
+  }
+};
+
+</script>
+<script type="module">
+// Port of morph_sim.rs: each source pixel is a "cell" that flies from its
+// source position to its assigned destination, with boid-like neighbour
+// forces (separation, cohesion, velocity alignment) and wall forces.
+
+const PERSONAL_SPACE = 0.95;
+const MAX_VELOCITY = 6.0;
+const ALIGNMENT_FACTOR = 0.8;
+const IMAGE_DST_FORCE = 0.13;
+
+const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+const factorCurve = (x) => Math.min(x * x * x, 1000);
+
+class Sim {
+  /**
+   * @param {string} name
+   * @param {number} n number of cells (must be a perfect square)
+   */
+  constructor(name, n) {
+    this.name = name;
+    this.n = n;
+    this.reversed = false;
+    this.srcx = new Float32Array(n);
+    this.srcy = new Float32Array(n);
+    this.dstx = new Float32Array(n);
+    this.dsty = new Float32Array(n);
+    this.velx = new Float32Array(n);
+    this.vely = new Float32Array(n);
+    this.accx = new Float32Array(n);
+    this.accy = new Float32Array(n);
+    this.dstForce = new Float32Array(n);
+    this.age = new Uint32Array(n);
+    // Spatial hash scratch buffers (counting sort into grid buckets).
+    this.bucketStart = new Int32Array(n + 1);
+    this.bucketFill = new Int32Array(n);
+    this.bucketItems = new Int32Array(n);
+    this.cellOf = new Int32Array(n);
+  }
+
+  setAssignments(assignments, sidelen) {
+    const width = Math.round(Math.sqrt(this.n));
+    const ps = sidelen / width;
+    for (let dst = 0; dst < assignments.length; dst++) {
+      const src = assignments[dst];
+      this.srcx[src] = ((src % width) + 0.5) * ps;
+      this.srcy[src] = (Math.floor(src / width) + 0.5) * ps;
+      this.dstx[src] = ((dst % width) + 0.5) * ps;
+      this.dsty[src] = (Math.floor(dst / width) + 0.5) * ps;
+      this.velx[src] = 0;
+      this.vely[src] = 0;
+      this.accx[src] = 0;
+      this.accy[src] = 0;
+      // dst_force and age are preserved, like the original.
+    }
+  }
+
+  switch() {
+    for (let i = 0; i < this.n; i++) {
+      let t = this.srcx[i];
+      this.srcx[i] = this.dstx[i];
+      this.dstx[i] = t;
+      t = this.srcy[i];
+      this.srcy[i] = this.dsty[i];
+      this.dsty[i] = t;
+      this.age[i] = 0;
+    }
+    this.reversed = !this.reversed;
+  }
+
+  /** Reset positions so the animation plays (forwards or in reverse) from the start. */
+  preparePlay(positions, reverse) {
+    if (this.reversed === reverse) {
+      for (let i = 0; i < this.n; i++) {
+        positions[i * 2] = this.srcx[i];
+        positions[i * 2 + 1] = this.srcy[i];
+        this.age[i] = 0;
+      }
+    } else {
+      for (let i = 0; i < this.n; i++) {
+        positions[i * 2] = this.dstx[i];
+        positions[i * 2 + 1] = this.dsty[i];
+      }
+      this.switch();
+    }
+    this.velx.fill(0);
+    this.vely.fill(0);
+    this.accx.fill(0);
+    this.accy.fill(0);
+  }
+
+  /** Advance one 1/60s step. positions is an interleaved [x0,y0,x1,y1,...] array. */
+  update(positions, sidelen) {
+    const n = this.n;
+    const gs = Math.round(Math.sqrt(n));
+    const ps = sidelen / gs;
+    const { srcx, srcy, dstx, dsty, velx, vely, accx, accy, dstForce, age } = this;
+    const { bucketStart, bucketFill, bucketItems, cellOf } = this;
+
+    // Bucket every cell into the grid square it currently sits in.
+    bucketStart.fill(0);
+    for (let i = 0; i < n; i++) {
+      const gx = clamp(Math.floor(positions[i * 2] / ps), 0, gs - 1);
+      const gy = clamp(Math.floor(positions[i * 2 + 1] / ps), 0, gs - 1);
+      const c = gy * gs + gx;
+      cellOf[i] = c;
+      bucketStart[c + 1]++;
+    }
+    for (let c = 0; c < n; c++) bucketStart[c + 1] += bucketStart[c];
+    bucketFill.set(bucketStart.subarray(0, n));
+    for (let i = 0; i < n; i++) bucketItems[bucketFill[cellOf[i]]++] = i;
+
+    // Wall and destination forces.
+    const wallSpace = ps * PERSONAL_SPACE * 0.5;
+    for (let i = 0; i < n; i++) {
+      const px = positions[i * 2];
+      const py = positions[i * 2 + 1];
+      let ax = accx[i];
+      let ay = accy[i];
+
+      if (px < wallSpace) ax += (wallSpace - px) / wallSpace;
+      else if (px > sidelen - wallSpace) ax -= (px - (sidelen - wallSpace)) / wallSpace;
+      if (py < wallSpace) ay += (wallSpace - py) / wallSpace;
+      else if (py > sidelen - wallSpace) ay -= (py - (sidelen - wallSpace)) / wallSpace;
+
+      const elapsed = age[i] / 60;
+      const f = dstForce[i] === 0 ? 0.1 : factorCurve(elapsed * dstForce[i]);
+      const dx = dstx[i] - px;
+      const dy = dsty[i] - py;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      ax += (dx * dist * f) / sidelen;
+      ay += (dy * dist * f) / sidelen;
+
+      accx[i] = ax;
+      accy[i] = ay;
+    }
+
+    // Neighbour forces: separation, attraction and velocity alignment.
+    const space = ps * PERSONAL_SPACE;
+    for (let i = 0; i < n; i++) {
+      const px = positions[i * 2];
+      const py = positions[i * 2 + 1];
+      const col = Math.max(0, Math.trunc(px / ps));
+      const row = Math.max(0, Math.trunc(py / ps));
+      let ax = 0;
+      let ay = 0;
+      let avx = 0;
+      let avy = 0;
+      let count = 0;
+
+      for (let dyy = 0; dyy <= 2; dyy++) {
+        const r = row + dyy;
+        if (r === 0 || r >= gs) continue;
+        for (let dxx = 0; dxx <= 2; dxx++) {
+          const c = col + dxx;
+          if (c === 0 || c >= gs) continue;
+          const b = (r - 1) * gs + (c - 1);
+          for (let k = bucketStart[b], end = bucketStart[b + 1]; k < end; k++) {
+            const o = bucketItems[k];
+            if (o === i) continue;
+            const ox = positions[o * 2];
+            const oy = positions[o * 2 + 1];
+            const dx = ox - px;
+            const dy = oy - py;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+
+            let weight;
+            if (dist < 1.1920929e-7) {
+              // Exactly on top of each other: nudge in a pseudo-random direction.
+              const h = Math.sin(px * 12.9898 + py * 78.233 + o) * 43758.5453;
+              const r1 = h - Math.floor(h);
+              const h2 = Math.sin(px * 39.3468 + py * 11.135 + i) * 24634.6345;
+              const r2 = h2 - Math.floor(h2);
+              ax += (r1 - 0.5) * 0.1;
+              ay += (r2 - 0.5) * 0.1;
+              continue;
+            }
+            weight = ((1 / dist) * (space - dist)) / space;
+            if (dist < space) {
+              ax -= dx * weight;
+              ay -= dy * weight;
+            }
+            if (weight < 0) weight = 0;
+
+            // Same-stroke attraction (every cell shares stroke 0 in image mode).
+            ax += dx * weight * 0.8;
+            ay += dy * weight * 0.8;
+
+            avx += velx[o] * weight;
+            avy += vely[o] * weight;
+            count += weight;
+          }
+        }
+      }
+
+      if (count > 0) {
+        ax += (avx / count - velx[i]) * ALIGNMENT_FACTOR;
+        ay += (avy / count - vely[i]) * ALIGNMENT_FACTOR;
+      }
+      accx[i] += ax;
+      accy[i] += ay;
+    }
+
+    // Integrate.
+    for (let i = 0; i < n; i++) {
+      let vx = (velx[i] + accx[i]) * 0.97;
+      let vy = (vely[i] + accy[i]) * 0.97;
+      velx[i] = vx;
+      vely[i] = vy;
+      accx[i] = 0;
+      accy[i] = 0;
+      positions[i * 2] += clamp(vx, -MAX_VELOCITY, MAX_VELOCITY);
+      positions[i * 2 + 1] += clamp(vy, -MAX_VELOCITY, MAX_VELOCITY);
+      age[i]++;
+    }
+  }
+}
+
+/**
+ * Build a sim from a preset ({name, width, sourceImg: RGB bytes, assignments}).
+ * Returns { sim, positions, colors } where positions are in [0, sidelen] space.
+ */
+function initImage(sidelen, preset) {
+  const w = preset.width;
+  const n = w * w;
+  const ps = sidelen / w;
+  const positions = new Float32Array(n * 2);
+  for (let y = 0; y < w; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      positions[i * 2] = (x + 0.5) * ps;
+      positions[i * 2 + 1] = (y + 0.5) * ps;
+    }
+  }
+  const sim = new Sim(preset.name, n);
+  sim.setAssignments(preset.assignments, sidelen);
+  sim.dstForce.fill(IMAGE_DST_FORCE);
+  return { sim, positions, colors: preset.sourceImg };
+}
+
+// WebGL2 port of the wgpu pipeline: every cell is a Voronoi seed, rendered with
+// the jump flood algorithm (JFA) so each output pixel takes the colour of its
+// nearest seed.
+//
+// Passes per frame:
+//   1. clear the id texture to INVALID
+//   2. splat each seed's id as a 1px point at its position
+//   3. log2(size) JFA passes, ping-ponging between two id textures
+//   4. shade: look up each pixel's seed colour
+
+const TEX_WIDTH = 1024; // seed data is packed into rows of this many texels
+const INVALID = 0xffffffff;
+
+const FULLSCREEN_VS = `#version 300 es
+void main() {
+  vec2 p = vec2(float((gl_VertexID & 1) << 2) - 1.0, float((gl_VertexID & 2) << 1) - 1.0);
+  gl_Position = vec4(p, 0.0, 1.0);
+}`;
+
+const COMMON = `
+uniform highp sampler2D u_seeds;
+uniform ivec2 u_size;
+vec2 seedPos(uint id) {
+  return texelFetch(u_seeds, ivec2(int(id % ${TEX_WIDTH}u), int(id / ${TEX_WIDTH}u)), 0).rg;
+}
+// Fragment -> image-space pixel coordinate (y down, like the sim).
+vec2 imagePos(vec2 fc) {
+  return vec2(floor(fc.x), float(u_size.y - 1) - floor(fc.y));
+}`;
+
+const SEED_VS = `#version 300 es
+precision highp float;
+precision highp int;
+${COMMON}
+flat out uint v_id;
+void main() {
+  uint id = uint(gl_VertexID);
+  vec2 p = floor(seedPos(id));
+  p = clamp(p, vec2(0.0), vec2(u_size) - 1.0);
+  vec2 win = vec2(p.x + 0.5, float(u_size.y) - 1.0 - p.y + 0.5);
+  gl_Position = vec4(win / vec2(u_size) * 2.0 - 1.0, 0.0, 1.0);
+  gl_PointSize = 1.0;
+  v_id = id;
+}`;
+
+const SEED_FS = `#version 300 es
+precision highp float;
+precision highp int;
+flat in uint v_id;
+out uint o_id;
+void main() { o_id = v_id; }`;
+
+const JFA_FS = `#version 300 es
+precision highp float;
+precision highp int;
+precision highp usampler2D;
+${COMMON}
+uniform usampler2D u_ids;
+uniform int u_step;
+out uint o_id;
+float d2(vec2 a, vec2 b) { vec2 d = a - b; return dot(d, d); }
+void main() {
+  ivec2 g = ivec2(gl_FragCoord.xy);
+  vec2 p = imagePos(gl_FragCoord.xy);
+  uint best = texelFetch(u_ids, g, 0).r;
+  float bestD = 3.4e38;
+  if (best != ${INVALID}u) bestD = d2(p, seedPos(best));
+  for (int dy = -1; dy <= 1; dy++) {
+    for (int dx = -1; dx <= 1; dx++) {
+      if (dx == 0 && dy == 0) continue;
+      ivec2 q = g + ivec2(dx, dy) * u_step;
+      if (q.x < 0 || q.y < 0 || q.x >= u_size.x || q.y >= u_size.y) continue;
+      uint c = texelFetch(u_ids, q, 0).r;
+      if (c == ${INVALID}u) continue;
+      float d = d2(p, seedPos(c));
+      if (d < bestD) { bestD = d; best = c; }
+    }
+  }
+  o_id = best;
+}`;
+
+const SHADE_FS = `#version 300 es
+precision highp float;
+precision highp int;
+precision highp usampler2D;
+uniform usampler2D u_ids;
+uniform highp sampler2D u_colors;
+out vec4 o_color;
+void main() {
+  uint id = texelFetch(u_ids, ivec2(gl_FragCoord.xy), 0).r;
+  if (id == ${INVALID}u) { o_color = vec4(0.0, 0.0, 0.0, 1.0); return; }
+  o_color = vec4(texelFetch(u_colors, ivec2(int(id % ${TEX_WIDTH}u), int(id / ${TEX_WIDTH}u)), 0).rgb, 1.0);
+}`;
+
+function compile(gl, type, src) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src);
+  gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+    throw new Error('shader compile failed: ' + gl.getShaderInfoLog(s));
+  }
+  return s;
+}
+
+function program(gl, vs, fs) {
+  const p = gl.createProgram();
+  gl.attachShader(p, compile(gl, gl.VERTEX_SHADER, vs));
+  gl.attachShader(p, compile(gl, gl.FRAGMENT_SHADER, fs));
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+    throw new Error('program link failed: ' + gl.getProgramInfoLog(p));
+  }
+  const uniforms = {};
+  const count = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+  for (let i = 0; i < count; i++) {
+    const name = gl.getActiveUniform(p, i).name;
+    uniforms[name] = gl.getUniformLocation(p, name);
+  }
+  return { p, u: uniforms };
+}
+
+function makeTex(gl, internalFormat, format, type, w, h, data = null) {
+  const t = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texImage2D(gl.TEXTURE_2D, 0, internalFormat, w, h, 0, format, type, data);
+  return t;
+}
+
+class VoronoiRenderer {
+  constructor(canvas) {
+    const gl = canvas.getContext('webgl2', { antialias: false, preserveDrawingBuffer: false });
+    if (!gl) throw new Error('WebGL2 is not supported by this browser.');
+    this.gl = gl;
+    this.canvas = canvas;
+    this.seedProg = program(gl, SEED_VS, SEED_FS);
+    this.jfaProg = program(gl, FULLSCREEN_VS, JFA_FS);
+    this.shadeProg = program(gl, FULLSCREEN_VS, SHADE_FS);
+    this.vao = gl.createVertexArray();
+    this.size = 0;
+    this.n = 0;
+    this.ids = [];
+    this.fbos = [];
+  }
+
+  setSize(size) {
+    if (size === this.size) return;
+    const gl = this.gl;
+    this.size = size;
+    this.canvas.width = size;
+    this.canvas.height = size;
+    for (const t of this.ids) gl.deleteTexture(t);
+    for (const f of this.fbos) gl.deleteFramebuffer(f);
+    this.ids = [];
+    this.fbos = [];
+    for (let i = 0; i < 2; i++) {
+      const t = makeTex(gl, gl.R32UI, gl.RED_INTEGER, gl.UNSIGNED_INT, size, size);
+      const f = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+      this.ids.push(t);
+      this.fbos.push(f);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+
+  /** @param {Uint8Array} rgb seed colours, 3 bytes per seed */
+  setSeeds(n, rgb) {
+    const gl = this.gl;
+    this.n = n;
+    this.rows = Math.ceil(n / TEX_WIDTH);
+    this.posBuf = new Float32Array(TEX_WIDTH * this.rows * 2);
+    const rgba = new Uint8Array(TEX_WIDTH * this.rows * 4);
+    for (let i = 0; i < n; i++) {
+      rgba[i * 4] = rgb[i * 3];
+      rgba[i * 4 + 1] = rgb[i * 3 + 1];
+      rgba[i * 4 + 2] = rgb[i * 3 + 2];
+      rgba[i * 4 + 3] = 255;
+    }
+    if (this.seedTex) gl.deleteTexture(this.seedTex);
+    if (this.colorTex) gl.deleteTexture(this.colorTex);
+    this.seedTex = makeTex(gl, gl.RG32F, gl.RG, gl.FLOAT, TEX_WIDTH, this.rows, this.posBuf);
+    this.colorTex = makeTex(gl, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, TEX_WIDTH, this.rows, rgba);
+  }
+
+  /** @param {Float32Array} positions interleaved x,y per seed */
+  updatePositions(positions) {
+    const gl = this.gl;
+    this.posBuf.set(positions.subarray(0, this.n * 2));
+    gl.bindTexture(gl.TEXTURE_2D, this.seedTex);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, TEX_WIDTH, this.rows, gl.RG, gl.FLOAT, this.posBuf);
+  }
+
+  render() {
+    const gl = this.gl;
+    const size = this.size;
+    gl.viewport(0, 0, size, size);
+    gl.bindVertexArray(this.vao);
+    gl.disable(gl.BLEND);
+    gl.disable(gl.DEPTH_TEST);
+
+    // 1) clear ids A
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbos[0]);
+    gl.clearBufferuiv(gl.COLOR, 0, new Uint32Array([INVALID, 0, 0, 0]));
+
+    // 2) splat seeds into A
+    const sp = this.seedProg;
+    gl.useProgram(sp.p);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.seedTex);
+    gl.uniform1i(sp.u.u_seeds, 0);
+    gl.uniform2i(sp.u.u_size, size, size);
+    gl.drawArrays(gl.POINTS, 0, this.n);
+
+    // 3) JFA passes
+    const jp = this.jfaProg;
+    gl.useProgram(jp.p);
+    gl.uniform1i(jp.u.u_seeds, 0);
+    gl.uniform1i(jp.u.u_ids, 1);
+    gl.uniform2i(jp.u.u_size, size, size);
+    let step = 1;
+    while (step < size) step <<= 1;
+    step >>= 1;
+    let src = 0;
+    while (step >= 1) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbos[1 - src]);
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, this.ids[src]);
+      gl.uniform1i(jp.u.u_step, step);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      src = 1 - src;
+      step >>= 1;
+    }
+
+    // 4) shade to the canvas
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    const sh = this.shadeProg;
+    gl.useProgram(sh.p);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, this.ids[src]);
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, this.colorTex);
+    gl.uniform1i(sh.u.u_ids, 1);
+    gl.uniform1i(sh.u.u_colors, 2);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    // Avoid a feedback loop warning next frame (texture 1 is also an fbo attachment).
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+  }
+
+  /** Read the canvas back as top-down RGBA. Call right after render(). */
+  readPixels() {
+    const gl = this.gl;
+    const s = this.size;
+    const buf = new Uint8Array(s * s * 4);
+    gl.readPixels(0, 0, s, s, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+    const out = new Uint8Array(s * s * 4);
+    const row = s * 4;
+    for (let y = 0; y < s; y++) out.set(buf.subarray((s - 1 - y) * row, (s - y) * row), y * row);
+    return out;
+  }
+}
+
+// Minimal animated GIF89a encoder with a median-cut palette.
+
+/** Build a <=256 colour palette from RGB bytes using median cut. Returns Uint8Array(256*3). */
+function buildPalette(rgb, maxColors = 256) {
+  const count = rgb.length / 3;
+  const idx = new Uint32Array(count);
+  for (let i = 0; i < count; i++) idx[i] = i;
+
+  const boxes = [{ start: 0, end: count }];
+  const range = (box) => {
+    let rmin = 255, gmin = 255, bmin = 255, rmax = 0, gmax = 0, bmax = 0;
+    for (let k = box.start; k < box.end; k++) {
+      const p = idx[k] * 3;
+      const r = rgb[p], g = rgb[p + 1], b = rgb[p + 2];
+      if (r < rmin) rmin = r; if (r > rmax) rmax = r;
+      if (g < gmin) gmin = g; if (g > gmax) gmax = g;
+      if (b < bmin) bmin = b; if (b > bmax) bmax = b;
+    }
+    const rr = rmax - rmin, gr = gmax - gmin, br = bmax - bmin;
+    if (rr >= gr && rr >= br) return { ch: 0, size: rr };
+    if (gr >= br) return { ch: 1, size: gr };
+    return { ch: 2, size: br };
+  };
+
+  while (boxes.length < maxColors) {
+    // split the box with the largest (range * population)
+    let best = -1, bestScore = 0, bestCh = 0;
+    for (let i = 0; i < boxes.length; i++) {
+      const b = boxes[i];
+      if (b.end - b.start < 2) continue;
+      const { ch, size } = range(b);
+      const score = size * (b.end - b.start);
+      if (score > bestScore) { bestScore = score; best = i; bestCh = ch; }
+    }
+    if (best < 0) break;
+    const box = boxes[best];
+    const sub = Array.from(idx.subarray(box.start, box.end));
+    sub.sort((a, b) => rgb[a * 3 + bestCh] - rgb[b * 3 + bestCh]);
+    idx.set(sub, box.start);
+    const mid = (box.start + box.end) >> 1;
+    boxes.splice(best, 1, { start: box.start, end: mid }, { start: mid, end: box.end });
+  }
+
+  const palette = new Uint8Array(256 * 3);
+  boxes.forEach((box, i) => {
+    let r = 0, g = 0, b = 0;
+    for (let k = box.start; k < box.end; k++) {
+      const p = idx[k] * 3;
+      r += rgb[p]; g += rgb[p + 1]; b += rgb[p + 2];
+    }
+    const c = box.end - box.start;
+    palette[i * 3] = Math.round(r / c);
+    palette[i * 3 + 1] = Math.round(g / c);
+    palette[i * 3 + 2] = Math.round(b / c);
+  });
+  return palette;
+}
+
+/** Maps RGB colours to the nearest palette index, cached on 5 bits per channel. */
+class PaletteMapper {
+  constructor(palette) {
+    this.palette = palette;
+    this.cache = new Int16Array(32 * 32 * 32).fill(-1);
+  }
+  index(r, g, b) {
+    const key = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
+    let v = this.cache[key];
+    if (v >= 0) return v;
+    const p = this.palette;
+    let best = 0, bestD = Infinity;
+    for (let i = 0; i < 256; i++) {
+      const dr = p[i * 3] - r, dg = p[i * 3 + 1] - g, db = p[i * 3 + 2] - b;
+      const d = dr * dr + dg * dg + db * db;
+      if (d < bestD) { bestD = d; best = i; }
+    }
+    this.cache[key] = best;
+    return best;
+  }
+}
+
+class ByteWriter {
+  constructor() {
+    this.buf = new Uint8Array(1 << 20);
+    this.len = 0;
+  }
+  ensure(n) {
+    if (this.len + n <= this.buf.length) return;
+    let cap = this.buf.length * 2;
+    while (cap < this.len + n) cap *= 2;
+    const nb = new Uint8Array(cap);
+    nb.set(this.buf.subarray(0, this.len));
+    this.buf = nb;
+  }
+  byte(b) { this.ensure(1); this.buf[this.len++] = b; }
+  u16(v) { this.byte(v & 0xff); this.byte((v >> 8) & 0xff); }
+  bytes(arr) { this.ensure(arr.length); this.buf.set(arr, this.len); this.len += arr.length; }
+  str(s) { for (let i = 0; i < s.length; i++) this.byte(s.charCodeAt(i)); }
+  result() { return this.buf.slice(0, this.len); }
+}
+
+function lzwEncode(w, indices, minCodeSize) {
+  w.byte(minCodeSize);
+  const clearCode = 1 << minCodeSize;
+  const eoiCode = clearCode + 1;
+  let codeSize = minCodeSize + 1;
+  let nextCode = eoiCode + 1;
+  const dict = new Map();
+
+  const block = new Uint8Array(255);
+  let blockLen = 0;
+  let bitBuf = 0;
+  let bitCount = 0;
+  const flushBlock = () => {
+    if (blockLen === 0) return;
+    w.byte(blockLen);
+    w.bytes(block.subarray(0, blockLen));
+    blockLen = 0;
+  };
+  const emit = (code) => {
+    bitBuf |= code << bitCount;
+    bitCount += codeSize;
+    while (bitCount >= 8) {
+      block[blockLen++] = bitBuf & 0xff;
+      if (blockLen === 255) flushBlock();
+      bitBuf >>>= 8;
+      bitCount -= 8;
+    }
+  };
+
+  emit(clearCode);
+  let prefix = indices[0];
+  for (let i = 1; i < indices.length; i++) {
+    const k = indices[i];
+    const key = (prefix << 8) | k;
+    const found = dict.get(key);
+    if (found !== undefined) {
+      prefix = found;
+      continue;
+    }
+    emit(prefix);
+    if (nextCode < 4096) {
+      dict.set(key, nextCode++);
+      if (nextCode > 1 << codeSize && codeSize < 12) codeSize++;
+    } else {
+      emit(clearCode);
+      dict.clear();
+      codeSize = minCodeSize + 1;
+      nextCode = eoiCode + 1;
+    }
+    prefix = k;
+  }
+  emit(prefix);
+  emit(eoiCode);
+  if (bitCount > 0) {
+    block[blockLen++] = bitBuf & 0xff;
+    if (blockLen === 255) flushBlock();
+  }
+  flushBlock();
+  w.byte(0); // block terminator
+}
+
+class GifEncoder {
+  /**
+   * @param {number} width
+   * @param {number} height
+   * @param {Uint8Array} palette 256*3 RGB
+   */
+  constructor(width, height, palette) {
+    this.width = width;
+    this.height = height;
+    this.mapper = new PaletteMapper(palette);
+    this.indexBuf = new Uint8Array(width * height);
+    const w = (this.w = new ByteWriter());
+    w.str('GIF89a');
+    w.u16(width);
+    w.u16(height);
+    w.byte(0xf7); // global colour table, 8 bits/channel, 256 entries
+    w.byte(0); // background colour index
+    w.byte(0); // pixel aspect
+    w.bytes(palette);
+    // NETSCAPE2.0 extension: loop forever
+    w.byte(0x21); w.byte(0xff); w.byte(11);
+    w.str('NETSCAPE2.0');
+    w.byte(3); w.byte(1); w.u16(0); w.byte(0);
+  }
+
+  get size() {
+    return this.w.len;
+  }
+
+  /** @param {Uint8Array} rgba top-down RGBA, width*height*4 */
+  addFrame(rgba, delayCs) {
+    const { w, mapper, indexBuf } = this;
+    for (let i = 0, p = 0; i < indexBuf.length; i++, p += 4) {
+      indexBuf[i] = mapper.index(rgba[p], rgba[p + 1], rgba[p + 2]);
+    }
+    // graphic control extension
+    w.byte(0x21); w.byte(0xf9); w.byte(4);
+    w.byte(0); // no disposal / transparency
+    w.u16(delayCs);
+    w.byte(0); w.byte(0);
+    // image descriptor
+    w.byte(0x2c);
+    w.u16(0); w.u16(0);
+    w.u16(this.width); w.u16(this.height);
+    w.byte(0);
+    lzwEncode(w, indexBuf, 8);
+  }
+
+  finish() {
+    this.w.byte(0x3b);
+    return this.w.result();
+  }
+}
+
+const DEFAULT_RESOLUTION = 1024;
+const GIF_FRAMERATE = 8;
+const GIF_RESOLUTION = 400;
+const GIF_MAX_FRAMES = 140;
+const GIF_MAX_SIZE = 10 * 1024 * 1024;
+const GIF_STEPS_PER_FRAME = Math.trunc(60 / GIF_FRAMERATE);
+const PLAYBACK_STEPS = GIF_MAX_FRAMES * GIF_STEPS_PER_FRAME;
+
+const $ = (sel) => document.querySelector(sel);
+
+// ---------------------------------------------------------------------------
+// image helpers
+
+const scratch = document.createElement('canvas');
+const scratchCtx = scratch.getContext('2d', { willReadFrequently: true });
+
+/** Draw an image into a w x h canvas and return its RGBA pixels. */
+function pixelsOf(img, sx, sy, sw, sh, w, h) {
+  scratch.width = w;
+  scratch.height = h;
+  scratchCtx.imageSmoothingEnabled = true;
+  scratchCtx.imageSmoothingQuality = 'high';
+  scratchCtx.clearRect(0, 0, w, h);
+  scratchCtx.drawImage(img, sx, sy, sw, sh, 0, 0, w, h);
+  return scratchCtx.getImageData(0, 0, w, h).data;
+}
+
+function rgbaToRgb(rgba) {
+  const n = rgba.length / 4;
+  const out = new Uint8Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    out[i * 3] = rgba[i * 4];
+    out[i * 3 + 1] = rgba[i * 4 + 1];
+    out[i * 3 + 2] = rgba[i * 4 + 2];
+  }
+  return out;
+}
+
+const imgW = (img) => img.naturalWidth || img.width;
+const imgH = (img) => img.naturalHeight || img.height;
+
+/**
+ * Port of CropScale::apply: crop a square (zoom >= 1, offsets in [-1, 1]) and
+ * resize it to sidelen. Returns RGBA pixels.
+ */
+function cropScale(img, crop, sidelen) {
+  const w = imgW(img);
+  const h = imgH(img);
+  if (crop.mode === 'contain') {
+    scratch.width = scratch.height = sidelen;
+    const factor = sidelen / Math.max(w, h) * crop.scale;
+    const dw = w * factor, dh = h * factor;
+    scratchCtx.fillStyle = '#000';
+    scratchCtx.fillRect(0, 0, sidelen, sidelen);
+    scratchCtx.imageSmoothingQuality = 'high';
+    scratchCtx.drawImage(img, (sidelen-dw)*(1+crop.x)/2, (sidelen-dh)*(1+crop.y)/2, dw, dh);
+    return scratchCtx.getImageData(0, 0, sidelen, sidelen).data;
+  }
+  const s = Math.max(crop.scale, 1);
+  let cs = Math.max(Math.floor(Math.min(w, h) / s), 1);
+  cs = Math.min(cs, w, h);
+  const xn = (Math.min(Math.max(crop.x, -1), 1) + 1) * 0.5;
+  const yn = (Math.min(Math.max(crop.y, -1), 1) + 1) * 0.5;
+  const x0 = Math.floor(xn * Math.max(w - cs, 0));
+  const y0 = Math.floor(yn * Math.max(h - cs, 0));
+  return pixelsOf(img, x0, y0, cs, cs, sidelen, sidelen);
+}
+
+/** Downscale huge images to at most 512px on the long side (ensure_reasonable_size). */
+function reasonableSize(bitmap) {
+  const max = 512;
+  const w = bitmap.width;
+  const h = bitmap.height;
+  const scale = Math.min(1, max / w, max / h);
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(w * scale));
+  c.height = Math.max(1, Math.round(h * scale));
+  const ctx = c.getContext('2d');
+  ctx.imageSmoothingQuality = 'high';
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, c.width, c.height);
+  ctx.drawImage(bitmap, 0, 0, c.width, c.height);
+  return c;
+}
+
+function presetNameFromFile(fileName) {
+  let n = fileName;
+  const dot = n.lastIndexOf('.');
+  if (dot > 0) n = n.slice(0, dot);
+  if (!n) n = '未命名';
+  return [...n].slice(0, 20).join('');
+}
+
+let toastTimer;
+function showError(msg) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (t.hidden = true), 5000);
+}
+
+// ---------------------------------------------------------------------------
+// app state
+
+const state = {
+  result: null,
+  step: 0,
+  seek: null,
+  speed: 1,
+  loading: new Set(),
+  sim: null,
+  positions: null,
+  size: DEFAULT_RESOLUTION,
+  animate: true,
+  reverse: false,
+  generating: null, // { worker }
+  gif: null, // recording state
+  config: {
+    source: null, target: null,
+    srcCrop: { x: 0, y: 0, scale: 1 },
+    tgtCrop: { x: 0, y: 0, scale: 1 },
+    sidelen: 128, proximity: 13, algorithm: 'genetic',
+  },
+};
+
+const viewCanvas = $('#view');
+const previewCanvas = $('#preview');
+let renderer;
+try {
+  renderer = new VoronoiRenderer(viewCanvas);
+} catch (e) {
+  showError("浏览器无法启用 WebGL2，请在 Edge 或 Chrome 中开启图形加速。");
+  throw e;
+}
+
+function loadSim(preset, size, prepare) {
+  const { sim, positions, colors } = initImage(size, preset);
+  if (prepare) sim.preparePlay(positions, state.reverse);
+  state.step = 0;
+  state.seek = null;
+  showPlaybackPosition(0);
+  state.sim = sim;
+  state.positions = positions;
+  state.size = size;
+  renderer.setSize(size);
+  renderer.setSeeds(sim.n, colors);
+  renderer.updatePositions(positions);
+}
+
+const settingsEl = $('#settings');
+const workspace = $('main');
+const timeline = $('#timeline');
+timeline.max = PLAYBACK_STEPS;
+
+function showPlaybackPosition(step) {
+  timeline.value = step;
+  $('#percentage').value = Math.round(100 * step / PLAYBACK_STEPS) + '%';
+}
+
+function rewind() {
+  state.sim.preparePlay(state.positions, state.reverse);
+  state.step = 0;
+  state.seek = null;
+  renderer.updatePositions(state.positions);
+  showPlaybackPosition(0);
+}
+
+timeline.oninput = () => {
+  const step = Number(timeline.value);
+  if (step < state.step) rewind();
+  state.seek = step;
+  state.animate = false;
+  showPlaybackPosition(step);
+};
+$('#speed').oninput = (event) => {
+  state.speed = Number(event.target.value);
+  $('#speed-value').value = state.speed + '×';
+};
+$('#edit-crop').onclick = () => {
+  workspace.classList.toggle('editing');
+  syncControls();
+};
+
+function syncControls() {
+  const busy = Boolean(state.generating || state.gif);
+  const ready = Boolean(state.config.source && state.config.target);
+  const started = workspace.classList.contains('has-started');
+  const editing = workspace.classList.contains('editing');
+  $('#start').disabled = busy || !ready || state.loading.size > 0;
+  $('#start').hidden = !ready || (started && !editing);
+  $('#edit-crop').hidden = !started || !ready;
+  $('.playback').hidden = !state.result;
+  for (const element of settingsEl.querySelectorAll('.adjust')) element.hidden = !ready;
+  timeline.disabled = $('#speed').disabled = busy;
+  for (const id of ['#play', '#reverse', '#save-gif']) {
+    $(id).disabled = busy || !state.result;
+  }
+  settingsEl.disabled = busy;
+}
+
+$('#play').onclick = () => {
+  rewind();
+  state.animate = true;
+};
+
+$('#reverse').onchange = (e) => {
+  state.reverse = e.target.checked;
+  loadSim(state.result, DEFAULT_RESOLUTION, true);
+  state.animate = true;
+};
+
+function drawCropPreview(which) {
+  const cfg = state.config;
+  const col = settingsEl.querySelector(`.img-col[data-which="${which}"]`);
+  const canvas = col.querySelector('canvas');
+  const img = cfg[which];
+  const crop = which === 'source' ? cfg.srcCrop : cfg.tgtCrop;
+  const px = cropScale(img, crop, 128);
+  canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(px), 128, 128), 0, 0);
+  const overlay = $('#align').getContext('2d');
+  overlay.clearRect(0, 0, 128, 128);
+  if (cfg.source && cfg.target) {
+    for (const slot of ['source', 'target']) {
+      overlay.globalAlpha = slot === 'source' ? 1 : 0.5;
+      overlay.drawImage(settingsEl.querySelector('[data-which="' + slot + '"] canvas'), 0, 0);
+    }
+    overlay.globalAlpha = 1;
+  }
+}
+
+for (const which of ['source', 'target']) {
+  const col = settingsEl.querySelector(`.img-col[data-which="${which}"]`);
+  col.querySelector('.fit').onchange = (event) => {
+    const crop = which === 'source' ? state.config.srcCrop : state.config.tgtCrop;
+    crop.mode = event.target.value;
+    if (state.config[which]) drawCropPreview(which);
+  };
+  const input = col.querySelector('input[type=file]');
+  const button = col.querySelector('.change');
+  const fileStatus = col.querySelector('.file-status');
+  col.querySelectorAll('input[type=range]').forEach((slider) => {
+    slider.oninput = () => {
+      const crop = which === 'source' ? state.config.srcCrop : state.config.tgtCrop;
+      crop[slider.dataset.k] = Number(slider.value);
+      if (state.config[which]) drawCropPreview(which);
+    };
+  });
+  button.onclick = () => input.click();
+  input.onchange = async () => {
+    const file = input.files[0];
+    if (!file) return;
+    input.value = '';
+    const previousStatus = fileStatus.textContent;
+    state.loading.add(which);
+    button.disabled = true;
+    fileStatus.textContent = '正在读取…';
+    syncControls();
+    try {
+      // A typeless blob lets the decoder recognize the bytes even when the extension is wrong.
+      const bitmap = await createImageBitmap(file.slice());
+      try {
+        state.config[which] = reasonableSize(bitmap);
+      } finally {
+        bitmap.close();
+      }
+      drawCropPreview(which);
+      col.querySelector('canvas').hidden = false;
+      button.textContent = which === 'source' ? '更换源图' : '更换目标图';
+      workspace.classList.add('editing');
+      fileStatus.textContent = file.name;
+      if (which === 'source') state.config.name = presetNameFromFile(file.name);
+    } catch {
+      fileStatus.textContent = previousStatus;
+      showError(`无法读取「${file.name}」。请检查文件能否正常打开，或重新导出为 PNG / JPEG。`);
+    } finally {
+      state.loading.delete(which);
+      button.disabled = false;
+      syncControls();
+    }
+  };
+}
+
+$('#sidelen').oninput = (e) => {
+  state.config.sidelen = Number(e.target.value);
+  $('#sidelen-out').value = e.target.value;
+};
+$('#proximity').oninput = (e) => {
+  state.config.proximity = Number(e.target.value);
+  $('#proximity-out').value = e.target.value;
+};
+$('#algorithm').onchange = (e) => (state.config.algorithm = e.target.value);
+$('#start').onclick = () => startGeneration(state.config);
+
+// ---------------------------------------------------------------------------
+// generation
+
+const progressEl = $('#progress');
+
+function setProgress(label, value) {
+  $('#progress-label').textContent = label;
+  const pct = Math.round(Math.max(0, Math.min(1, value)) * 100);
+  $('#progress-fill').style.width = pct + '%';
+  $('#progress-pct').textContent = pct + '%';
+}
+
+function showPreview(sidelen, rgb) {
+  if (previewCanvas.width !== sidelen) {
+    previewCanvas.width = sidelen;
+    previewCanvas.height = sidelen;
+  }
+  const rgba = new Uint8ClampedArray(sidelen * sidelen * 4);
+  for (let i = 0, j = 0; i < rgba.length; i += 4, j += 3) {
+    rgba[i] = rgb[j];
+    rgba[i + 1] = rgb[j + 1];
+    rgba[i + 2] = rgb[j + 2];
+    rgba[i + 3] = 255;
+  }
+  previewCanvas.getContext('2d').putImageData(new ImageData(rgba, sidelen, sidelen), 0, 0);
+  previewCanvas.hidden = false;
+}
+
+function endGeneration() {
+  if (state.generating) {
+    state.generating.worker.terminate();
+    URL.revokeObjectURL(state.generating.workerUrl);
+  }
+  state.generating = null;
+  previewCanvas.hidden = true;
+  progressEl.hidden = true;
+  syncControls();
+}
+
+function startGeneration(cfg) {
+  workspace.classList.add('has-started');
+  workspace.classList.remove('editing');
+  syncControls();
+  const sidelen = cfg.sidelen;
+  const n = sidelen * sidelen;
+  const source = rgbaToRgb(cropScale(cfg.source, cfg.srcCrop, sidelen));
+  const target = rgbaToRgb(cropScale(cfg.target, cfg.tgtCrop, sidelen));
+  const weights = new Float64Array(n);
+  weights.fill(255);
+  // keep proximity importance consistent across resolutions
+  const proximity = Math.trunc(cfg.proximity / (sidelen / 128));
+  const name = cfg.name.trim() || '未命名';
+
+  const previous = state.result;
+  const sameBytes = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+  if (previous && previous.width === sidelen && previous.proximity === proximity &&
+      previous.algorithm === cfg.algorithm && sameBytes(previous.sourceImg, source) &&
+      sameBytes(previous.targetImg, target)) {
+    previous.name = name;
+    rewind();
+    state.animate = true;
+    return;
+  }
+  const workerUrl = URL.createObjectURL(new Blob([$('#worker-source').textContent], { type: 'text/javascript' }));
+  const worker = new Worker(workerUrl);
+  state.generating = { worker, workerUrl };
+  syncControls();
+  setProgress('正在准备…', 0);
+  progressEl.hidden = false;
+  $('#cancel-progress').onclick = endGeneration;
+  showPreview(sidelen, source);
+
+  worker.onmessage = async (e) => {
+    const msg = e.data;
+    if (state.generating?.worker !== worker) return;
+    switch (msg.type) {
+      case 'progress':
+        setProgress('正在匹配像素…', msg.value);
+        break;
+      case 'preview':
+        showPreview(sidelen, msg.data);
+        break;
+      case 'error':
+        endGeneration();
+        showError('计算失败：' + msg.message);
+        break;
+      case 'done': {
+        endGeneration();
+        const preset = {
+          name,
+          width: sidelen,
+          sourceImg: source,
+          targetImg: target, proximity, algorithm: cfg.algorithm,
+          assignments: msg.assignments,
+        };
+        state.result = preset;
+        loadSim(preset, DEFAULT_RESOLUTION, true);
+        state.animate = true;
+        syncControls();
+        break;
+      }
+    }
+  };
+  worker.onerror = (e) => {
+    endGeneration();
+    showError('计算失败：' + (e.message || '未知错误'));
+  };
+  worker.postMessage({ algorithm: cfg.algorithm, sidelen, source, target, weights, proximity });
+}
+
+// ---------------------------------------------------------------------------
+// gif recording
+
+$('#save-gif').onclick = () => {
+  if (state.gif || state.generating) return;
+  const preset = state.result;
+  const palette = buildPalette(preset.sourceImg);
+  loadSim(preset, GIF_RESOLUTION, true);
+  state.gif = {
+    encoder: new GifEncoder(GIF_RESOLUTION, GIF_RESOLUTION, palette),
+    frames: 0,
+    delay: Math.max(2, Math.round(100 / (GIF_FRAMERATE * state.speed))),
+    name: (state.reverse ? '倒放_' : '重排_') + preset.name,
+  };
+  state.animate = true;
+  syncControls();
+  setProgress('正在生成 GIF…', 0);
+  progressEl.hidden = false;
+  $('#cancel-progress').onclick = () => stopGif(false);
+};
+
+function stopGif(save) {
+  const gif = state.gif;
+  state.gif = null;
+  progressEl.hidden = true;
+  if (save && gif) {
+    const blob = new Blob([gif.encoder.finish()], { type: 'image/gif' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = gif.name + '.gif';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  }
+  loadSim(state.result, DEFAULT_RESOLUTION, true);
+  state.animate = true;
+  syncControls();
+}
+
+function gifStep() {
+  const gif = state.gif;
+  renderer.updatePositions(state.positions);
+  renderer.render();
+  const rgba = renderer.readPixels();
+  gif.encoder.addFrame(rgba, gif.delay);
+  gif.frames++;
+  setProgress('正在生成 GIF…', gif.frames / GIF_MAX_FRAMES);
+  if (gif.frames >= GIF_MAX_FRAMES || gif.encoder.size > GIF_MAX_SIZE) {
+    stopGif(true);
+    return;
+  }
+  for (let i = 0; i < GIF_STEPS_PER_FRAME; i++) state.sim.update(state.positions, state.size);
+}
+
+// ---------------------------------------------------------------------------
+// main loop: fixed 60 Hz simulation steps, render every animation frame
+
+const STEP_MS = 1000 / 60;
+let last = performance.now();
+let acc = 0;
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  acc = Math.min(acc + (now - last) * state.speed, STEP_MS * 12);
+  last = now;
+  if (!state.sim) return;
+
+  if (state.gif) {
+    gifStep();
+    return;
+  }
+  if (state.generating) return; // the preview canvas is showing
+
+  const previousStep = state.step;
+  if (state.seek !== null) {
+    for (let n = 0; state.step < state.seek && n < 12; n++, state.step++) {
+      state.sim.update(state.positions, state.size);
+    }
+    if (state.step === state.seek) state.seek = null;
+  } else if (state.animate) {
+    while (acc >= STEP_MS && state.step < PLAYBACK_STEPS) {
+      state.sim.update(state.positions, state.size);
+      acc -= STEP_MS;
+      state.step++;
+    }
+    showPlaybackPosition(state.step);
+    if (state.step === PLAYBACK_STEPS) state.animate = false;
+  }
+  if (state.step !== previousStep) renderer.updatePositions(state.positions);
+  renderer.render();
+}
+
+// ---------------------------------------------------------------------------
+// boot
+
+syncControls();
+requestAnimationFrame(frame);
+
+</script>
+</html>

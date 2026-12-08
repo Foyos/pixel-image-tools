@@ -1,0 +1,106 @@
+:root {
+  --bg: #1b1b1b;
+  --panel: #262626;
+  --border: #3c3c3c;
+  --text: #d8d8d8;
+  --muted: #8f8f8f;
+  --btn: #363636;
+  --btn-hover: #444;
+  --accent: #3a8ee6;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: 14px;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  touch-action: manipulation;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+}
+
+button, select, input[type='text'] {
+  font: inherit;
+  color: var(--text);
+  background: var(--btn);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 5px 10px;
+}
+
+button { cursor: pointer; }
+button:hover:not(:disabled), select:hover { background: var(--btn-hover); }
+button:disabled { opacity: 0.45; cursor: default; }
+button.primary { border-color: var(--accent); }
+
+.slider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  font-size: 13px;
+  color: var(--muted);
+}
+.slider input { flex: 1; min-width: 0; }
+.slider output { width: 2.5em; text-align: right; color: var(--text); }
+
+details { display: flex; flex-direction: column; gap: 8px; }
+details summary { cursor: pointer; margin-bottom: 8px; }
+details[open] > :not(summary) { margin-bottom: 8px; }
+
+/* progress */
+#progress {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 5;
+}
+
+#progress button { align-self: flex-start; }
+
+.bar {
+  position: relative;
+  height: 20px;
+  background: #1a1a1a;
+  border-radius: 4px;
+  overflow: hidden;
+}
+#progress-fill {
+  height: 100%;
+  width: 0;
+  background: var(--accent);
+  transition: width 0.15s linear;
+}
+#progress-pct {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+}
+
+#toast {
+  position: fixed;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #5a2424;
+  border: 1px solid #a04545;
+  padding: 8px 14px;
+  border-radius: 6px;
+  z-index: 20;
+  max-width: calc(100% - 32px);
+}

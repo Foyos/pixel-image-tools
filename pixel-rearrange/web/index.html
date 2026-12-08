@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>像素重排</title>
+<style>
+/* CSS */
+body { height: auto; min-height: 100vh; }
+main { width: min(970px, 100%); margin: 0 auto; padding: 24px 18px; }
+h1 { margin: 0 0 18px; font-size: 24px; }
+main.has-started { width: min(1140px, 100%); margin-left: 0; }
+main:not(.has-started) { margin: auto; max-width: 680px; }
+main:not(.has-started) h1 { text-align: center; }
+main:not(.has-started) .workspace { display: block; }
+main:not(.has-started) .result { display: none; }
+main:not(.has-started) #start { display: block; margin-inline: auto; }
+.change, #start, #edit-crop { min-height: 42px; font-size: 16px; font-weight: 600; }
+.has-started:not(.editing) #settings .crop-preview,
+.has-started:not(.editing) #settings .adjust,
+.has-started:not(.editing) #settings details { display: none; }
+#edit-crop { margin-top: 12px; }
+.playback { display: grid; gap: 8px; margin-top: 14px; }
+.playback label { display: grid; grid-template-columns: 64px minmax(0,1fr) 40px; align-items: center; gap: 8px; }
+fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+.workspace { display: grid; grid-template-columns: minmax(0, 380px) minmax(0, 1fr); gap: 20px; }
+.images { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.img-col, .result { background: var(--panel); padding: 12px; border: 1px solid var(--border); border-radius: 8px; }
+.img-col { display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
+.img-col h2 { font-size: 16px; margin: 0; }
+.crop-preview { width: 100%; aspect-ratio: 1; background: #191919; object-fit: contain; }
+.file-status { overflow-wrap: anywhere; font-size: 12px; margin: 4px 0; }
+.img-col .slider { justify-content: space-between; width: 100%; }
+.img-col .slider input { width: 55%; }
+details, .controls { margin-top: 14px; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+#frame { width: 100%; background: #191919; }
+#frame { position: relative; aspect-ratio: 1; }
+#frame canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#preview { image-rendering: pixelated; }
+[hidden] { display: none !important; }
+#start { margin-top: 12px; }
+#progress { margin-top: 10px; }
+@media (max-width: 720px) { .workspace { grid-template-columns: minmax(0, 1fr); } }
+</style>
+<main>
+  <h1>像素重排</h1>
+  <div class="workspace">
+    <fieldset id="settings">
+      <div class="images">
+        <section class="img-col" data-which="source">
+          <h2>源图</h2>
+          <canvas class="crop-preview" hidden width="128" height="128"></canvas>
+          <button class="change">选择源图</button>
+          <input type="file" accept="image/*,.png,.jpg,.jpeg,.webp,.gif,.bmp,.avif" hidden>
+          <p class="file-status" aria-live="polite">未选择</p>
+          <div class="adjust" hidden>
+          <label>取景 <select class="fit"><option value="crop">裁剪填满</option><option value="contain">完整显示（黑色留边）</option></select></label>
+          <label class="slider">缩放 <input type="range" min="1" max="5" step=".01" value="1" data-k="scale"></label>
+          <label class="slider">水平 <input type="range" min="-1" max="1" step=".01" value="0" data-k="x"></label>
+          <label class="slider">垂直 <input type="range" min="-1" max="1" step=".01" value="0" data-k="y"></label>
+          </div>
+        </section>
+        <section class="img-col" data-which="target">
+          <h2>目标图</h2>
+          <canvas class="crop-preview" hidden width="128" height="128"></canvas>
+          <button class="change">选择目标图</button>
+          <input type="file" accept="image/*,.png,.jpg,.jpeg,.webp,.gif,.bmp,.avif" hidden>
+          <p class="file-status" aria-live="polite">未选择</p>
+          <div class="adjust" hidden>
+          <label>取景 <select class="fit"><option value="crop">裁剪填满</option><option value="contain">完整显示（黑色留边）</option></select></label>
+          <label class="slider">缩放 <input type="range" min="1" max="5" step=".01" value="1" data-k="scale"></label>
+          <label class="slider">水平 <input type="range" min="-1" max="1" step=".01" value="0" data-k="x"></label>
+          <label class="slider">垂直 <input type="range" min="-1" max="1" step=".01" value="0" data-k="y"></label>
+          </div>
+        </section>
+      </div>
+      <button id="edit-crop" hidden>裁剪与对齐</button>
+      <details class="adjust" hidden><summary>叠加对齐预览</summary><canvas id="align" width="128" height="128"></canvas></details>
+      <button class="primary" id="start" disabled hidden>开始转换</button>
+      <details class="adjust" hidden>
+        <summary>参数</summary>
+        <label class="slider">网格边长 <input type="range" id="sidelen" min="32" max="256" value="128"> <output id="sidelen-out">128</output></label>
+        <label class="slider">优先保留位置 <input type="range" id="proximity" min="0" max="50" value="13"> <output id="proximity-out">13</output></label>
+        <label>算法 <select id="algorithm"><option value="genetic">快速</option><option value="optimal">最优（低分辨率适用）</option></select></label>
+      </details>
+    </fieldset>
+    <section class="result" aria-label="转换结果">
+      <div id="frame"><canvas id="view"></canvas><canvas id="preview" hidden></canvas></div>
+      <div class="controls">
+        <button id="play" disabled>重播</button>
+        <label><input type="checkbox" id="reverse" disabled> 倒放</label>
+        <button id="save-gif" disabled>导出 GIF</button>
+      </div>
+      <div class="playback" hidden>
+        <label>播放进度 <input type="range" id="timeline" min="0" max="980" value="0"><output id="percentage">0%</output></label>
+        <label>播放速度 <input type="range" id="speed" min="0.25" max="3" step="0.25" value="1"><output id="speed-value">1×</output></label>
+      </div>
+      <div id="progress" hidden>
+        <span id="progress-label"></span>
+        <div class="bar"><div id="progress-fill"></div><span id="progress-pct"></span></div>
+        <button id="cancel-progress">取消</button>
+      </div>
+    </section>
+  </div>
+  <div id="toast" role="alert" hidden></div>
+</main>
+<script type="text/plain" id="worker-source">
+/* WORKER */
+</script>
+<script type="module">
+/* APP */
+</script>
+</html>
